@@ -919,3 +919,11 @@ struct PageLine {
 ---
 
 Philosophy: We are building a dedicated e-reader, not a Swiss Army knife. If a feature adds RAM pressure without significantly improving the reading experience, it is Out of Scope.
+
+---
+
+## Prayer feature fork (this fork only)
+
+This fork adds a prayer-times / adhkar / tasbih feature on branch `feature/prayer`.
+Project memory and golden rules: @PRAYER_CLAUDE.md
+Feature spec: `PRAYER_FEATURE_SPEC.md` — phase workflow: `CLAUDE_CODE_KICKOFF.md`.
