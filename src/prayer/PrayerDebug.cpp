@@ -33,22 +33,37 @@ bool connectWifi() {
   }
 
   LOG_INF("PRAYER", "Connecting to WiFi '%s'", cred->ssid.c_str());
+  // Mirror WifiSelectionActivity::attemptConnection(), the one join path
+  // proven on this hardware: suppress NVS auto-connect, abort any in-progress
+  // SDK connect attempt, and give the driver a beat before begin().
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
+  WiFi.disconnect(true, true);
+  delay(100);
   if (cred->password.empty()) {
     WiFi.begin(cred->ssid.c_str());
   } else {
     WiFi.begin(cred->ssid.c_str(), cred->password.c_str());
   }
 
-  for (int i = 0; i < 150; i++) {  // up to 15 seconds
-    if (WiFi.status() == WL_CONNECTED) {
+  wl_status_t status = WL_IDLE_STATUS;
+  for (int i = 0; i < 150; i++) {  // up to 15 seconds, matching CONNECTION_TIMEOUT_MS
+    status = WiFi.status();
+    if (status == WL_CONNECTED) {
       LOG_INF("PRAYER", "WiFi connected, IP %s", WiFi.localIP().toString().c_str());
       return true;
     }
+    if (status == WL_CONNECT_FAILED || status == WL_NO_SSID_AVAIL) {
+      break;  // definitive failure - waiting longer won't help
+    }
     delay(100);
   }
-  LOG_ERR("PRAYER", "FAIL PATH no WiFi: connect to '%s' timed out, running offline", cred->ssid.c_str());
+  LOG_ERR("PRAYER", "FAIL PATH no WiFi: connect to '%s' failed (status %d%s), running offline", cred->ssid.c_str(),
+          static_cast<int>(status),
+          status == WL_NO_SSID_AVAIL    ? " = network not found"
+          : status == WL_CONNECT_FAILED ? " = rejected, wrong password?"
+          : status == WL_IDLE_STATUS    ? " = still idle"
+                                        : " = timed out");
   return false;
 }
 
