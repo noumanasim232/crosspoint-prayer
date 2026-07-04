@@ -25,7 +25,7 @@ constexpr time_t MAX_VALID_EPOCH = 4102444800;  // 2100-01-01 00:00:00 UTC
 void TimeKeeper::applyTimezone() const {
   // Standard ESP32 TZ environment approach: localtime() then applies the
   // POSIX rules (including DST transitions) automatically.
-  setenv("TZ", PRAYER_CONFIG.getTimezone().c_str(), 1);
+  setenv("TZ", PRAYER_CONFIG.getTimezone(), 1);
   tzset();
 }
 
@@ -49,16 +49,27 @@ bool TimeKeeper::syncFromNtp() {
 
   // Wait for time to sync (with timeout). This is our one shot at trusted
   // time this boot, so allow a little longer than the usual 5s.
-  int retry = 0;
+  bool synced = false;
   const int maxRetries = 100;  // 10 seconds max
-  while (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED && retry < maxRetries) {
+  for (int retry = 0; retry < maxRetries; retry++) {
+    if (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED) {
+      synced = true;
+      break;
+    }
     vTaskDelay(100 / portTICK_PERIOD_MS);
-    retry++;
+  }
+  if (!synced) {
+    // A response can land during the last delay tick; look once more before
+    // declaring failure so a completed sync is never thrown away.
+    synced = sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED;
   }
 
   const time_t now = time(nullptr);
-  if (retry >= maxRetries || now < MIN_VALID_EPOCH) {
-    LOG_ERR("PRAYER", "NTP sync failed (timeout after %d ms)", retry * 100);
+  if (!synced || now < MIN_VALID_EPOCH) {
+    // Stop SNTP so a late response can't step the clock behind our back after
+    // the caller has fallen back to the stale marker.
+    esp_sntp_stop();
+    LOG_ERR("PRAYER", "NTP sync failed (no response within 10s)");
     return false;
   }
 
