@@ -478,8 +478,11 @@ void setup() {
 
 #ifdef PRAYER_DEBUG_PIPELINE
   // Temporary Phase 2 aid: run the prayer data pipeline once and print a
-  // serial report. Compiled only when platformio.local.ini defines the flag.
-  PrayerDebug::runOnce();
+  // serial report. Compiled only when platformio.local.ini defines the flag;
+  // recovery-firmware and crash-report boots are left alone.
+  if (!recoveryFirmwareMode && !HalSystem::isRebootFromPanic()) {
+    PrayerDebug::runOnce();
+  }
 #endif
 
   // Ensure we're not still holding the power button before leaving setup
