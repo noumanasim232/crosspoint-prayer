@@ -13,10 +13,10 @@ Design source of truth: the approved mockup `Xteink X4 Prayer UI` (three frames,
 Vertical layout, top to bottom. Coordinates are approximate on the 480 x 800 canvas. Match the design file for exact spacing.
 
 1. Header band (top, about y 30 to 75): day and short date on one line (for example `MON 29 JUN`), Hijri date on the line below. Centered, small, letter spaced. A thin divider under it.
-2. Next prayer hero (about y 90 to 190): a small `NEXT PRAYER` label, then the prayer name very large (for example `Asr`), then its time and a countdown (`5:42 PM   in 2h 14m`). This is the focal point.
+2. Next prayer hero (about y 90 to 190): a small `NEXT PRAYER` label, then the prayer name very large (for example `Asr`), then its time (for example `5:42 PM`). This is the focal point. No live countdown: the lock screen is a static snapshot painted at sleep time (see section 5), so any relative wording would go stale within minutes.
 3. Prayer strip (about y 200 to 250): one horizontal row with all five prayers, each time under its name, in order Fajr, Dhuhr, Asr, Maghrib, Isha. The current next prayer sits inside a solid black filled pill with reversed white text.
 4. Adhkar panel (about y 280 to 372): a bordered card holding one pre-rendered image. The image contains the Arabic line, a short English meaning, and a small source label. This panel is time-aware (see section 3).
-5. Footer status (bottom, about y 438 to 480): a WiFi indicator, an `updated Xm ago` note, and a battery percentage, with a thin divider above.
+5. Footer status (bottom, about y 438 to 480): a WiFi indicator, an honest `as of HH:MM` stamp (the wall-clock time this screen was painted), and a battery percentage, with a thin divider above. Never `updated Xm ago`: the screen cannot refresh while asleep, so a relative age would silently become a lie.
 
 ### Screen B, Tasbih (dhikr counter)
 
@@ -41,7 +41,7 @@ The device makes only two kinds of network call: NTP for the clock, and Aladhan 
 
 - Use the standard ESP32 time functions with NTP servers such as `pool.ntp.org` and `time.google.com`.
 - Timezone string for Dallas: `CST6CDT,M3.2.0,M11.1.0`. This handles daylight saving automatically. Do not hardcode a fixed offset.
-- On boot, sync time. If NTP fails, retry with backoff and fall back to the RTC or last known time.
+- On boot, sync time. If NTP fails, fall back to the last known time persisted on the SD card and treat the clock as stale — stale time must never be shown or logged as if it were fresh. (The X4 has no RTC: deep sleep is a full power-off and the system clock dies with it.)
 
 ### 2.2 Prayer times, Aladhan API
 
@@ -113,8 +113,8 @@ Starter content, three authentic short items to seed `adhkar.json`:
 
 ## 5. Refresh strategy for e-ink and battery
 
-- Lock screen: recompute the countdown, then wake about every 20 to 30 minutes using a deep sleep timer. The countdown therefore jumps in steps, which is expected and fine.
-- Do a full clean refresh at each prayer boundary and when the adhkar item changes.
+- Lock screen: a static snapshot painted once at sleep time. Phase 1 verified that deep sleep on the X4 is a full power-off (the battery latch is released, RTC domain included), so a timed wake every 20 to 30 minutes is impossible on battery — there is no timer left running to wake us. The screen shows absolute times plus the single `as of HH:MM` stamp from section 1, never a live countdown. A timer wake only works while docked on USB power; a docked-on-USB periodic refresh is a Phase 6 stretch idea, not part of this design.
+- While the device is awake (or if the Phase 6 docked refresh ever lands): do a full clean refresh at each prayer boundary and when the adhkar item changes.
 - Tasbih screen: use fast partial refresh on each button press so it feels instant. Do a full refresh only when entering or leaving the screen.
 - Never refresh in a busy loop. Sleep between updates to save the battery.
 
@@ -122,7 +122,7 @@ Starter content, three authentic short items to seed `adhkar.json`:
 
 ## 6. Edge cases to handle
 
-- No WiFi: use cached times, show an offline marker, keep the clock running from NTP or RTC.
+- No WiFi: use cached times, show an offline marker, keep the clock running from the last NTP sync (there is no RTC on the X4).
 - API failure or bad response: fall back to cache, log the error, do not crash the reader.
 - Time not yet set: retry NTP, show a small syncing marker rather than wrong times.
 - Day rollover: after Isha, the next prayer is tomorrow's Fajr. Handle the wrap correctly.
