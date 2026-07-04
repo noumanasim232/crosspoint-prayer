@@ -122,7 +122,7 @@ void PrayerDebug::runOnce() {
   // Make sure this month is cached. On the last day of the month also grab
   // next month while WiFi is up, so the after-Isha wrap to tomorrow's Fajr
   // works across the boundary; that extra fetch failing is not an error.
-  const bool monthOk = PrayerData::ensureMonthCached(now.tm_year + 1900, now.tm_mon + 1, wifiUp);
+  PrayerData::ensureMonthCached(now.tm_year + 1900, now.tm_mon + 1, wifiUp);
   tm tomorrow = now;
   tomorrow.tm_mday += 1;
   tomorrow.tm_hour = 12;
@@ -133,12 +133,6 @@ void PrayerDebug::runOnce() {
     if (!PrayerData::ensureMonthCached(tomorrow.tm_year + 1900, tomorrow.tm_mon + 1, true)) {
       LOG_INF("PRAYER", "Next month prefetch failed, continuing without it");
     }
-  }
-
-  // A fresh month on disk is also proof of progress: keep the marker warm
-  // (spec: persist after every successful sync or fetch).
-  if (monthOk && wifiUp) {
-    TIME_KEEPER.persistMarker();
   }
 
   PrayerScheduleInfo info;

@@ -5,29 +5,27 @@
 #include <Logging.h>
 #include <WiFi.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 #include "PrayerConfigStore.h"
+#include "TimeKeeper.h"
 #include "network/HttpDownloader.h"
 
 namespace {
 constexpr char CACHE_DIR[] = "/.crosspoint/prayer";
 constexpr char API_BASE[] = "https://api.aladhan.com/v1/calendar";
 
-// IANA zone name for the API's timezonestring parameter, so the response
-// carries local wall-clock times. Must describe the same zone as the POSIX TZ
-// string in PrayerConfigStore, which owns DST handling on the device.
-constexpr char API_TIMEZONE[] = "America/Chicago";
-
 void cachePath(int year, int month, char* buf, size_t bufSize) {
   snprintf(buf, bufSize, "%s/cache_%04d_%02d.json", CACHE_DIR, year, month);
 }
 
 // Stream-parse one day out of the cached month file. The filter keeps only
-// the six timings plus the Hijri and Gregorian date fields, so the ~40KB raw
-// JSON is consumed byte by byte off the SD card and never sits in RAM whole.
+// the six timings, the Hijri and Gregorian date fields, and the query meta,
+// so the ~40KB raw JSON is consumed byte by byte off the SD card and never
+// sits in RAM whole.
 bool parseDayFromFile(const char* path, int year, int month, int day, PrayerDay& out) {
   HalFile file;
   if (!Storage.openFileForRead("PRAYER", path, file)) {
@@ -45,11 +43,14 @@ bool parseDayFromFile(const char* path, int year, int month, int day, PrayerDay&
   dayFilter["date"]["hijri"]["day"] = true;
   dayFilter["date"]["hijri"]["year"] = true;
   dayFilter["date"]["hijri"]["month"]["en"] = true;
+  dayFilter["meta"]["latitude"] = true;
+  dayFilter["meta"]["longitude"] = true;
+  dayFilter["meta"]["method"]["id"] = true;
+  dayFilter["meta"]["timezone"] = true;
 
   const uint32_t heapBefore = ESP.getFreeHeap();
   JsonDocument doc;
   const DeserializationError err = deserializeJson(doc, file, DeserializationOption::Filter(filter));
-  file.close();
   if (err) {
     LOG_ERR("PRAYER", "Cache parse error: %s", err.c_str());
     return false;
@@ -78,6 +79,21 @@ bool parseDayFromFile(const char* path, int year, int month, int day, PrayerDay&
     return false;
   }
   snprintf(out.gregorianDate, sizeof(out.gregorianDate), "%s", gregorian);
+
+  // The response embeds the query it answered. If the config was edited since
+  // this month was fetched, the cache answers the wrong question - report it
+  // as unusable so the caller refetches instead of serving another location's
+  // times until the filename rolls at the next month.
+  JsonObjectConst meta = dayObj["meta"];
+  const float metaLat = meta["latitude"] | 999.0f;
+  const float metaLon = meta["longitude"] | 999.0f;
+  const int metaMethod = meta["method"]["id"] | -1;
+  const char* metaTimezone = meta["timezone"] | "";
+  if (fabsf(metaLat - PRAYER_CONFIG.getLatitude()) > 0.005f || fabsf(metaLon - PRAYER_CONFIG.getLongitude()) > 0.005f ||
+      metaMethod != PRAYER_CONFIG.getMethod() || strcmp(metaTimezone, PRAYER_CONFIG.getApiTimezone()) != 0) {
+    LOG_INF("PRAYER", "Cache was fetched with a different location/method/timezone, treating it as stale");
+    return false;
+  }
 
   JsonObjectConst timings = dayObj["timings"];
   for (uint8_t i = 0; i < PrayerDay::TIMING_COUNT; i++) {
@@ -160,7 +176,7 @@ bool PrayerData::fetchMonth(int year, int month) {
   char url[192];
   snprintf(url, sizeof(url), "%s/%04d/%02d?latitude=%.4f&longitude=%.4f&method=%u&timezonestring=%s", API_BASE, year,
            month, PRAYER_CONFIG.getLatitude(), PRAYER_CONFIG.getLongitude(),
-           static_cast<unsigned>(PRAYER_CONFIG.getMethod()), API_TIMEZONE);
+           static_cast<unsigned>(PRAYER_CONFIG.getMethod()), PRAYER_CONFIG.getApiTimezone());
 
   char path[48];
   cachePath(year, month, path, sizeof(path));
@@ -186,6 +202,11 @@ bool PrayerData::fetchMonth(int year, int month) {
     return false;
   }
   LOG_INF("PRAYER", "Calendar cached: %s", path);
+
+  // A successful fetch is fresh proof of progress for the clock marker
+  // (spec: persist after every successful sync or fetch). No-op if the clock
+  // was never set this boot.
+  TIME_KEEPER.persistMarker();
   return true;
 }
 
