@@ -44,7 +44,12 @@ bool PrayerSchedule::build(const tm& now, bool allowNetwork, PrayerScheduleInfo&
   PrayerDay tomorrowDay;
   if (!PrayerData::loadDay(tomorrow.tm_year + 1900, tomorrow.tm_mon + 1, tomorrow.tm_mday, allowNetwork, tomorrowDay)) {
     LOG_ERR("PRAYER", "After Isha but tomorrow's data is unavailable");
+    // Reset every next* field so a reused struct can't leak stale values.
     out.nextKnown = false;
+    out.nextTiming = PrayerDay::FAJR;
+    out.nextIsTomorrow = false;
+    out.nextTimeMinutes = 0;
+    out.minutesUntilNext = 0;
     return true;  // today's times are still valid on their own
   }
 

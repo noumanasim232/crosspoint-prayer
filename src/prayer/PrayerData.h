@@ -42,8 +42,10 @@ void formatMinutes12h(int minutes, char* buf, size_t bufSize);
 // only when the cache file is missing (and allowNetwork permits it).
 bool ensureMonthCached(int year, int month, bool allowNetwork);
 
-// Fetch the month unconditionally, atomically replacing any cached file.
-// Requires WiFi to be connected.
+// Fetch the month unconditionally. The cache is replaced only after a
+// complete download, and the old month is kept as a fallback until the new
+// one is in place, so a failed fetch never leaves the device without a
+// cache. Requires WiFi to be connected.
 bool fetchMonth(int year, int month);
 
 // Load one day (1-based day of month) from the month cache. When the cache is

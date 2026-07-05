@@ -5,6 +5,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,25 @@ constexpr char API_BASE[] = "https://api.aladhan.com/v1/calendar";
 
 void cachePath(int year, int month, char* buf, size_t bufSize) {
   snprintf(buf, bufSize, "%s/cache_%04d_%02d.json", CACHE_DIR, year, month);
+}
+
+// Percent-encode a query-string value, keeping '/' readable (it is legal in a
+// query). The timezone comes from the editable config and IANA zone names can
+// contain '+' (e.g. "Etc/GMT+5"), which would otherwise decode as a space.
+void encodeQueryValue(const char* value, char* buf, size_t bufSize) {
+  static const char HEX_DIGITS[] = "0123456789ABCDEF";
+  size_t o = 0;
+  for (const char* p = value; *p && o + 4 < bufSize; p++) {
+    const char c = *p;
+    if (isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == '.' || c == '~' || c == '/') {
+      buf[o++] = c;
+    } else {
+      buf[o++] = '%';
+      buf[o++] = HEX_DIGITS[(c >> 4) & 0xF];
+      buf[o++] = HEX_DIGITS[c & 0xF];
+    }
+  }
+  buf[o] = '\0';
 }
 
 // Stream-parse one day out of the cached month file. The filter keeps only
@@ -173,10 +193,12 @@ bool PrayerData::fetchMonth(int year, int month) {
 
   Storage.mkdir(CACHE_DIR);
 
-  char url[192];
+  char timezoneEnc[96];
+  encodeQueryValue(PRAYER_CONFIG.getApiTimezone(), timezoneEnc, sizeof(timezoneEnc));
+  char url[224];
   snprintf(url, sizeof(url), "%s/%04d/%02d?latitude=%.4f&longitude=%.4f&method=%u&timezonestring=%s", API_BASE, year,
            month, PRAYER_CONFIG.getLatitude(), PRAYER_CONFIG.getLongitude(),
-           static_cast<unsigned>(PRAYER_CONFIG.getMethod()), PRAYER_CONFIG.getApiTimezone());
+           static_cast<unsigned>(PRAYER_CONFIG.getMethod()), timezoneEnc);
 
   char path[48];
   cachePath(year, month, path, sizeof(path));
@@ -191,15 +213,30 @@ bool PrayerData::fetchMonth(int year, int month) {
     return false;
   }
 
-  // Replace the old cache only once the download completed, so a failed fetch
-  // can never destroy a previously good month.
-  if (Storage.exists(path)) {
-    Storage.remove(path);
+  // Keep the old month until the new one is in place: set it aside, move the
+  // download in, then drop the backup. If the final rename fails the backup
+  // is restored, so a failed fetch can never leave the device without a cache.
+  char bakPath[52];
+  snprintf(bakPath, sizeof(bakPath), "%s.bak", path);
+  const bool hadOldCache = Storage.exists(path);
+  if (hadOldCache) {
+    Storage.remove(bakPath);
+    if (!Storage.rename(path, bakPath)) {
+      LOG_ERR("PRAYER", "Failed to set aside old calendar %s", path);
+      Storage.remove(tmpPath);
+      return false;
+    }
   }
   if (!Storage.rename(tmpPath, path)) {
     LOG_ERR("PRAYER", "Failed to move calendar into %s", path);
     Storage.remove(tmpPath);
+    if (hadOldCache) {
+      Storage.rename(bakPath, path);  // put the old month back
+    }
     return false;
+  }
+  if (hadOldCache) {
+    Storage.remove(bakPath);
   }
   LOG_INF("PRAYER", "Calendar cached: %s", path);
 

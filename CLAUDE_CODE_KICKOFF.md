@@ -45,7 +45,7 @@ You already flashed CrossPoint 1.4.1 once, so the USB drivers and the toolchain 
 
 Copy everything in this block into Claude Code as your first message.
 
-```
+```text
 You are helping me build a custom feature on the CrossPoint firmware for my Xteink X4 e-ink reader. Before doing anything, read CLAUDE.md and PRAYER_FEATURE_SPEC.md in the repo root and follow them.
 
 Today we do Phase 0 only, nothing else. The goal is to build stock CrossPoint unchanged and get my own build running on the device.
@@ -67,7 +67,7 @@ After Claude Code gives you the flash command, run it yourself, then confirm the
 
 ## Part C, Phase 1 prompt (paste into Claude Code after Phase 0 works)
 
-```
+```text
 Phase 0 is done, my own build boots on the device. Now do Phase 1 only, which is mapping the codebase. Do not change any behavior yet.
 
 Please explore the repo and find where each of these lives, then fill in the "build map" section of CLAUDE.md with the real file paths and function names:

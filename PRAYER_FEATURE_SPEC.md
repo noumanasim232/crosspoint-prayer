@@ -49,13 +49,13 @@ Base: `https://api.aladhan.com/v1`
 
 Preferred call, one month at a time so the device only hits the network about once a month:
 
-```
+```text
 GET https://api.aladhan.com/v1/calendar/{YYYY}/{MM}?latitude=32.7767&longitude=-96.7970&method=2&timezonestring=America/Chicago
 ```
 
 Simpler call, a single day:
 
-```
+```text
 GET https://api.aladhan.com/v1/timings/{DD-MM-YYYY}?latitude=32.7767&longitude=-96.7970&method=2&timezonestring=America/Chicago
 ```
 
@@ -115,7 +115,7 @@ Starter content, three authentic short items to seed `adhkar.json`:
 
 - Lock screen: a static snapshot painted once at sleep time. Phase 1 verified that deep sleep on the X4 is a full power-off (the battery latch is released, RTC domain included), so a timed wake every 20 to 30 minutes is impossible on battery — there is no timer left running to wake us. The screen shows absolute times plus the single `as of HH:MM` stamp from section 1, never a live countdown. A timer wake only works while docked on USB power; a docked-on-USB periodic refresh is a Phase 6 stretch idea, not part of this design.
 - While the device is awake (or if the Phase 6 docked refresh ever lands): do a full clean refresh at each prayer boundary and when the adhkar item changes.
-- Tasbih screen: use fast partial refresh on each button press so it feels instant. Do a full refresh only when entering or leaving the screen.
+- Tasbih screen: full-frame FAST_REFRESH on each button press (~0.6s; the HAL exposes no partial refresh, true partial refresh is future work). Do a full clean refresh only when entering or leaving the screen.
 - Never refresh in a busy loop. Sleep between updates to save the battery.
 
 ---

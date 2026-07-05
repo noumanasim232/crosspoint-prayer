@@ -65,11 +65,11 @@ bool TimeKeeper::syncFromNtp() {
   }
 
   const time_t now = time(nullptr);
-  if (!synced || now < MIN_VALID_EPOCH) {
+  if (!synced || now < MIN_VALID_EPOCH || now > MAX_VALID_EPOCH) {
     // Stop SNTP so a late response can't step the clock behind our back after
     // the caller has fallen back to the stale marker.
     esp_sntp_stop();
-    LOG_ERR("PRAYER", "NTP sync failed (no response within 10s)");
+    LOG_ERR("PRAYER", "NTP sync failed (no response within 10s or implausible time)");
     return false;
   }
 
@@ -116,8 +116,8 @@ bool TimeKeeper::restoreFromMarker() {
   settimeofday(&tv, nullptr);
 
   clockSet = true;
+  trusted = false;  // marker time is never trusted, even if NTP synced earlier this boot
   markerEpoch = static_cast<time_t>(epoch);
-  // trusted stays false: this clock is only as fresh as the last sync.
 
   tm local = {};
   localtime_r(&markerEpoch, &local);

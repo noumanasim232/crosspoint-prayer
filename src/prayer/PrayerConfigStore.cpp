@@ -5,6 +5,7 @@
 #include <Logging.h>
 
 #include <cstdio>
+#include <cstring>
 
 // Initialize the static instance
 PrayerConfigStore PrayerConfigStore::instance;
@@ -51,14 +52,35 @@ bool PrayerConfigStore::loadFromFile() {
     return false;
   }
 
-  latitude = doc["latitude"] | latitude;
-  longitude = doc["longitude"] | longitude;
-  method = doc["method"] | method;
+  // The file is hand-editable on the SD card: validate before applying, and
+  // keep the defaults (with a loud log) rather than accepting garbage.
+  const float lat = doc["latitude"] | latitude;
+  const float lon = doc["longitude"] | longitude;
+  if (lat >= -90.0f && lat <= 90.0f && lon >= -180.0f && lon <= 180.0f) {
+    latitude = lat;
+    longitude = lon;
+  } else {
+    LOG_ERR("PRAYER", "Config coordinates out of range, keeping defaults");
+  }
+  const int m = doc["method"] | static_cast<int>(method);
+  if (m >= 0 && m <= 99) {
+    method = static_cast<uint8_t>(m);
+  } else {
+    LOG_ERR("PRAYER", "Config method %d out of range, keeping default", m);
+  }
   if (const char* tz = doc["timezone"] | static_cast<const char*>(nullptr)) {
-    snprintf(timezone, sizeof(timezone), "%s", tz);
+    if (strlen(tz) < sizeof(timezone)) {
+      snprintf(timezone, sizeof(timezone), "%s", tz);
+    } else {
+      LOG_ERR("PRAYER", "Config timezone too long, keeping default");
+    }
   }
   if (const char* tz = doc["apiTimezone"] | static_cast<const char*>(nullptr)) {
-    snprintf(apiTimezone, sizeof(apiTimezone), "%s", tz);
+    if (strlen(tz) < sizeof(apiTimezone)) {
+      snprintf(apiTimezone, sizeof(apiTimezone), "%s", tz);
+    } else {
+      LOG_ERR("PRAYER", "Config apiTimezone too long, keeping default");
+    }
   }
   LOG_DBG("PRAYER", "Config loaded: lat=%.2f lon=%.2f method=%u tz=%s api-tz=%s", latitude, longitude, method, timezone,
           apiTimezone);

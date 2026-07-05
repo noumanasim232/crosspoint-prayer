@@ -26,7 +26,7 @@ This is a fork of CrossPoint. The existing e-reader features must keep working. 
 1. Work on a branch named `feature/prayer`. Never commit straight to the main branch.
 2. Do not break existing reading features. Additive changes only.
 3. Respect RAM. Cache to the SD card, stream data, avoid large in-memory buffers. Do not load big JSON blobs into RAM if you can parse them in a streaming way.
-4. Respect e-ink. Do a full refresh only when needed, such as a prayer change or a screen switch. Use partial refresh for the tasbih counter so each button press feels instant. Never redraw in a tight loop.
+4. Respect e-ink. Do a full refresh only when needed, such as a prayer change or a screen switch. Use fast refresh for the tasbih counter so each press feels quick - full-frame FAST_REFRESH in v1, since the HAL exposes no partial refresh (Phase 1 finding). Never redraw in a tight loop.
 5. Never shape Arabic on the device. Arabic and Quran text are pre-rendered into images on the laptop (see the spec). The device only draws images plus Latin letters and numbers.
 6. Match the existing CrossPoint code style, file layout, and drawing helpers. Reuse what already exists. Do not reinvent utilities that are already there.
 7. The only network calls the device makes are NTP for the clock and the Aladhan API for prayer times. Nothing else.
