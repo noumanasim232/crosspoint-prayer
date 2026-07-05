@@ -2,6 +2,9 @@
 
 #include <Logging.h>
 
+#include <algorithm>
+#include <iterator>
+
 bool PrayerSchedule::build(const tm& now, bool allowNetwork, PrayerScheduleInfo& out) {
   const int year = now.tm_year + 1900;
   const int month = now.tm_mon + 1;
@@ -17,15 +20,15 @@ bool PrayerSchedule::build(const tm& now, bool allowNetwork, PrayerScheduleInfo&
   // The five prayers in chronological order; Sunrise is not a prayer.
   static constexpr uint8_t PRAYERS[] = {PrayerDay::FAJR, PrayerDay::DHUHR, PrayerDay::ASR, PrayerDay::MAGHRIB,
                                         PrayerDay::ISHA};
-  for (const uint8_t timing : PRAYERS) {
-    if (out.today.times[timing] > nowMinutes) {
-      out.nextKnown = true;
-      out.nextTiming = timing;
-      out.nextIsTomorrow = false;
-      out.nextTimeMinutes = out.today.times[timing];
-      out.minutesUntilNext = out.today.times[timing] - nowMinutes;
-      return true;
-    }
+  const uint8_t* next = std::find_if(std::begin(PRAYERS), std::end(PRAYERS),
+                                     [&](uint8_t timing) { return out.today.times[timing] > nowMinutes; });
+  if (next != std::end(PRAYERS)) {
+    out.nextKnown = true;
+    out.nextTiming = *next;
+    out.nextIsTomorrow = false;
+    out.nextTimeMinutes = out.today.times[*next];
+    out.minutesUntilNext = out.today.times[*next] - nowMinutes;
+    return true;
   }
 
   // After Isha: the next prayer is tomorrow's Fajr, possibly in next month's
