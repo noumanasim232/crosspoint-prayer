@@ -62,6 +62,7 @@ bool parseDayFromFile(const char* path, int year, int month, int day, PrayerDay&
   dayFilter["date"]["gregorian"]["date"] = true;
   dayFilter["date"]["hijri"]["day"] = true;
   dayFilter["date"]["hijri"]["year"] = true;
+  dayFilter["date"]["hijri"]["month"]["number"] = true;
   dayFilter["date"]["hijri"]["month"]["en"] = true;
   dayFilter["meta"]["latitude"] = true;
   dayFilter["meta"]["longitude"] = true;
@@ -128,6 +129,7 @@ bool parseDayFromFile(const char* path, int year, int month, int day, PrayerDay&
 
   JsonObjectConst hijri = dayObj["date"]["hijri"];
   out.hijriDay = static_cast<uint8_t>(atoi(hijri["day"] | "0"));
+  out.hijriMonthNum = static_cast<uint8_t>(hijri["month"]["number"] | 0);
   out.hijriYear = static_cast<uint16_t>(atoi(hijri["year"] | "0"));
   snprintf(out.hijriMonth, sizeof(out.hijriMonth), "%s", static_cast<const char*>(hijri["month"]["en"] | ""));
 

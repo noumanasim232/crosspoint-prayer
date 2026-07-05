@@ -15,6 +15,7 @@
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
+#include "prayer/PrayerLockScreen.h"
 
 void SleepActivity::onEnter() {
   Activity::onEnter();
@@ -50,6 +51,15 @@ void SleepActivity::onEnter() {
       } else {
         return renderCustomSleepScreen();
       }
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::PRAYER):
+      // Cache-only paint; on any missing prerequisite it logs one [PRAYER]
+      // line and returns false without touching the framebuffer, so the
+      // Custom path (which itself falls back to the default screen) takes
+      // over. Going to sleep always succeeds.
+      if (PrayerLockScreen::render(renderer)) {
+        return;
+      }
+      return renderCustomSleepScreen();
     default:
       return renderDefaultSleepScreen();
   }

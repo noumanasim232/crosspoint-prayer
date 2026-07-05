@@ -108,6 +108,12 @@ EpdFont ui12RegularFont(&ubuntu_12_regular);
 EpdFont ui12BoldFont(&ubuntu_12_bold);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont);
 
+// Digits-only Noto Serif (~33px digits, "0-9: APM" plus space) for the prayer
+// sleep screen's hero time. Kept outside OMIT_FONTS: it costs ~3KB of flash
+// and the prayer lock screen must render in every build.
+EpdFont prayerDigitsFont(&prayer_digits);
+EpdFontFamily prayerDigitsFontFamily(&prayerDigitsFont);
+
 // measurement of power button press duration calibration value
 unsigned long t1 = 0;
 unsigned long t2 = 0;
@@ -296,6 +302,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+  renderer.insertFont(PRAYER_DIGITS_FONT_ID, prayerDigitsFontFamily);
 
   // Discover and load SD card fonts
   sdFontSystem.begin(renderer);

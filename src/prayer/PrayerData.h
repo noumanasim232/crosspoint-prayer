@@ -14,6 +14,7 @@ struct PrayerDay {
 
   int16_t times[TIMING_COUNT] = {0};
   uint8_t hijriDay = 0;
+  uint8_t hijriMonthNum = 0;  // 1-12; keys the English month-name lookup (0 = unknown)
   uint16_t hijriYear = 0;
   char hijriMonth[24] = "";     // UTF-8 month name from the API, e.g. "Muḥarram"
   char gregorianDate[11] = "";  // "DD-MM-YYYY" as returned by the API
