@@ -31,6 +31,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "images/LoadingIcon.h"
+#include "prayer/PrayerDebug.h"
 #include "util/ButtonNavigator.h"
 #include "util/ScreenshotUtil.h"
 
@@ -474,6 +475,15 @@ void setup() {
     delay(10);
     gpio.update();
   }
+
+#ifdef PRAYER_DEBUG_PIPELINE
+  // Temporary Phase 2 aid: run the prayer data pipeline once and print a
+  // serial report. Compiled only when platformio.local.ini defines the flag;
+  // recovery-firmware and crash-report boots are left alone.
+  if (!recoveryFirmwareMode && !HalSystem::isRebootFromPanic()) {
+    PrayerDebug::runOnce();
+  }
+#endif
 
   // Ensure we're not still holding the power button before leaving setup
   waitForPowerRelease();
